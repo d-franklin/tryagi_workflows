@@ -6,7 +6,7 @@ description: >
   change, build the stable packages, push, verify the feed, tag. Differences: no nuget-key secret (the key comes
   from NuGet/login right before the push), runs-on/concurrency/if belong to the caller job.
   The caller job needs `permissions: contents: write, id-token: write` and, as in the reusable workflow,
-  `if: github.ref == 'refs/heads/main'` and `concurrency: {group: automatic-stable-release-<repo>, cancel-in-progress: false}`.
+  `if: github.ref == 'refs/heads/<release-branch>'` and `concurrency: {group: automatic-stable-release-<repo>, cancel-in-progress: false}`.
 
 inputs:
   nuget-user:
@@ -39,6 +39,10 @@ inputs:
     description: Publish after classification instead of producing a report only.
     required: false
     default: 'false'
+  base-branch:
+    description: Branch whose tip this run must still be.
+    required: false
+    default: 'main'
 
 runs:
   using: composite
@@ -166,15 +170,15 @@ runs:
         path: ${{ runner.temp }}/release-plan.json
         if-no-files-found: error
 
-    - name: Ensure this run is still the tip of main
+    - name: Ensure this run is still the tip of the release branch
       if: inputs.publish-stable == 'true' && steps.plan.outputs.release == 'true'
       id: fresh
       shell: bash
       run: |
         set -euo pipefail
-        current=$(git ls-remote origin refs/heads/main | cut -f1)
+        current=$(git ls-remote origin "refs/heads/${{ inputs.base-branch }}" | cut -f1)
         if [ "$current" != "$GITHUB_SHA" ]; then
-          echo "main advanced since this run; the newer run will release it"
+          echo "${{ inputs.base-branch }} advanced since this run; the newer run will release it"
           echo "current=false" >> "$GITHUB_OUTPUT"
         else
           echo "current=true" >> "$GITHUB_OUTPUT"

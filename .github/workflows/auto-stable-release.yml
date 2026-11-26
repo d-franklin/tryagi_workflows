@@ -40,11 +40,16 @@ on:
       publish-stable:
         description: >
           Must stay false. A reusable workflow cannot push with NuGet trusted publishing (nuget.org matches the
-          caller's workflow file); publish with the tryAGI/workflows/.github/actions/auto-stable-release action
+          caller's workflow file); publish with the d-franklin/tryagi_workflows/.github/actions/auto-stable-release action
           in a caller job instead.
         type: boolean
         required: false
         default: false
+      release-branch:
+        description: Branch whose tip is released automatically.
+        type: string
+        required: false
+        default: main
 
 concurrency:
   group: automatic-stable-release-${{ github.repository }}
@@ -52,7 +57,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == format('refs/heads/{0}', inputs.release-branch)
     runs-on: ${{ inputs.os }}
     permissions:
       contents: read
@@ -69,7 +74,7 @@ jobs:
           PUBLISH_STABLE: ${{ inputs.publish-stable }}
         run: |
           if [ "$PUBLISH_STABLE" = true ]; then
-            echo "::error::publish-stable cannot push from a reusable workflow: NuGet trusted publishing matches the caller's workflow file. Use tryAGI/workflows/.github/actions/auto-stable-release in a caller job."
+            echo "::error::publish-stable cannot push from a reusable workflow: NuGet trusted publishing matches the caller's workflow file. Use d-franklin/tryagi_workflows/.github/actions/auto-stable-release in a caller job."
             exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -84,7 +89,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         uses: actions/checkout@v6
         with:
-          repository: tryAGI/workflows
+          repository: d-franklin/tryagi_workflows
           path: release-tooling
           persist-credentials: false
 

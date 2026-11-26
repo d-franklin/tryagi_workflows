@@ -3,10 +3,15 @@ on:
   workflow_call:
     inputs:
       allow-github-token-fallback:
-        description: Allow repositories without a publish-on-main pipeline to merge with GITHUB_TOKEN.
+        description: Allow repositories without a publish pipeline to merge with GITHUB_TOKEN.
         required: false
         type: boolean
         default: false
+      base-branch:
+        description: Branch pull requests must target to be merged automatically.
+        required: false
+        type: string
+        default: main
     secrets:
       PERSONAL_TOKEN:
         required: false
@@ -14,7 +19,7 @@ on:
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.repository_owner == 'tryAGI' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.repository_owner == 'd-franklin' }}
     # Inherit the caller's explicit permissions. GITHUB_TOKEN fallback callers
     # also need checks: read and statuses: read to inspect private CI results.
     env:
@@ -25,6 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
+          BASE_BRANCH: ${{ inputs.base-branch }}
           WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           WORKFLOW_RUN_PULL_REQUESTS: ${{ toJson(github.event.workflow_run.pull_requests) }}
         run: |
@@ -43,14 +49,14 @@ jobs:
           state="$(jq -r '.state' <<< "$pull_request")"
           head_sha="$(jq -r '.head.sha' <<< "$pull_request")"
 
-          if [[ "$author" != "dependabot[bot]" && "$author" != "HavenDV" ]]; then
+          if [[ "$author" != "dependabot[bot]" && "$author" != "app/dependabot" && "$author" != "HavenDV" ]]; then
             echo "Pull request #$pull_request_number is authored by $author; skipping."
             echo "eligible=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          if [[ "$base_ref" != "main" || "$draft" != "false" || "$state" != "open" ]]; then
-            echo "Pull request #$pull_request_number is not an open, non-draft PR targeting main; skipping."
+          if [[ "$base_ref" != "$BASE_BRANCH" || "$draft" != "false" || "$state" != "open" ]]; then
+            echo "Pull request #$pull_request_number is not an open, non-draft PR targeting ${{ inputs.base-branch }}; skipping."
             echo "eligible=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

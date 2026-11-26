@@ -33,7 +33,7 @@ sys.exit(r['code'])
             (root / 'sleep').write_text('#!/bin/sh\nexit 0\n')
             for name in ['gh', 'sleep']:
                 (root / name).chmod(0o755)
-            env = dict(os.environ, PATH=str(root)+os.pathsep+os.environ['PATH'], MOCK_ROOT=str(root), PR_URL='https://github.com/tryAGI/example/pull/1')
+            env = dict(os.environ, PATH=str(root)+os.pathsep+os.environ['PATH'], MOCK_ROOT=str(root), PR_URL='https://github.com/d-franklin/example/pull/1')
             result = subprocess.run(['bash','-e','-o','pipefail','-c',script], env=env, capture_output=True,text=True,timeout=15)
             count = int((root/'count').read_text()) if (root/'count').exists() else 0
             return result,count

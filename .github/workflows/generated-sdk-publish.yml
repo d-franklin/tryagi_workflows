@@ -42,6 +42,11 @@ on:
         required: false
         type: boolean
         default: false
+      release-branch:
+        description: Branch whose tip is released automatically.
+        required: false
+        type: string
+        default: main
       publish-stable:
         description: Must stay false here; stable publishing needs the auto-stable-release action in the caller job.
         required: false
@@ -54,7 +59,7 @@ on:
 jobs:
   publish:
     name: Publish
-    uses: tryAGI/workflows/.github/workflows/dotnet-sdk-build-test-publish.yml@main
+    uses: d-franklin/tryagi_workflows/.github/workflows/dotnet-sdk-build-test-publish.yml@main
     with:
       os: ${{ inputs.os }}
       dotnet-version: ${{ inputs.dotnet-version }}
@@ -117,13 +122,14 @@ jobs:
   auto-stable-release:
     name: Automatic stable release
     needs: [publish, trim-check]
-    if: inputs.auto-stable-release && github.ref == 'refs/heads/main'
-    uses: tryAGI/workflows/.github/workflows/auto-stable-release.yml@main
+    if: inputs.auto-stable-release && github.ref == format('refs/heads/{0}', inputs.release-branch)
+    uses: d-franklin/tryagi_workflows/.github/workflows/auto-stable-release.yml@main
     with:
       project-path: ${{ inputs.build-project-path }}
       dotnet-version: ${{ inputs.dotnet-version }}
       configuration: ${{ inputs.configuration }}
       publish-stable: ${{ inputs.publish-stable }}
+      release-branch: ${{ inputs.release-branch }}
 
   release:
     name: Release

@@ -1,18 +1,17 @@
-# tryAGI Reusable Workflows
+# Reusable Workflows
 
-Centralized GitHub Actions reusable workflows for the [tryAGI](https://github.com/tryAGI) organization.
+Centralized GitHub Actions reusable workflows for [d-franklin](https://github.com/d-franklin).
 
 ## Available Workflows
 
 ### mkdocs-pages.yml
 
-Builds and deploys a MkDocs site to GitHub Pages using the shared tryAGI docs theme.
+Builds and deploys a MkDocs site to GitHub Pages using the stock `mkdocs-material` theme.
 
 **Inputs:**
 
 | Input | Required | Description |
 |-------|----------|-------------|
-| `theme-source` | No | Pip install target for the shared theme package. Defaults to `tryAGI/docs` `theme/` on `main`. |
 | `run-docs-sync` | No | Runs `autosdk docs sync .` before the build. Defaults to `true`. |
 | `docs-sync-command` | No | Override for the docs sync command. |
 | `dotnet-version` | No | .NET SDK version used when docs sync is enabled. |
@@ -46,14 +45,14 @@ concurrency:
 
 jobs:
   deploy:
-    uses: tryAGI/workflows/.github/workflows/mkdocs-pages.yml@main
+    uses: d-franklin/tryagi_workflows/.github/workflows/mkdocs-pages.yml@main
     secrets: inherit
 ```
 
 **Behavior:**
 - Checks out the caller repository
 - Optionally runs `autosdk docs sync`
-- Installs `mkdocs-material`, `mkdocs-copy-to-llm`, and the shared `tryagi` theme package
+- Installs `mkdocs-material` and `mkdocs-copy-to-llm`
 - Builds the site and deploys it to GitHub Pages
 
 ### auto-merge.yml
@@ -76,15 +75,15 @@ permissions:
 
 jobs:
   auto-merge:
-    uses: tryAGI/workflows/.github/workflows/auto-merge.yml@main
+    uses: d-franklin/tryagi_workflows/.github/workflows/auto-merge.yml@main
     secrets: inherit
 ```
 
 **Behavior:**
 - Runs in a privileged base-branch context only after the unprivileged `Test` workflow completes successfully
 - Resolves the associated PR through the Actions API and re-verifies its author, base branch, draft/state, and exact tested head SHA
-- Accepts only non-draft PRs from `dependabot[bot]` or `HavenDV` targeting `main`
-- Only runs for repos owned by `tryAGI`
+- Accepts only non-draft PRs from `dependabot[bot]`, `app/dependabot` or `HavenDV` targeting the configured base branch
+- Only runs for repos owned by `d-franklin`
 - Never checks out PR code or consumes artifacts from the unprivileged workflow
 - Auto-approves the PR
 - Enables auto-merge with squash strategy
@@ -120,7 +119,7 @@ permissions:
 
 jobs:
   auto-update:
-    uses: tryAGI/workflows/.github/workflows/auto-update.yml@main
+    uses: d-franklin/tryagi_workflows/.github/workflows/auto-update.yml@main
     with:
       library-path: src/libs/MySDK
     secrets: inherit
@@ -138,13 +137,13 @@ jobs:
 ## Consuming These Workflows
 
 1. Create the caller workflow in your repo's `.github/workflows/` directory
-2. Use `uses: tryAGI/workflows/.github/workflows/<workflow>.yml@main`
+2. Use `uses: d-franklin/tryagi_workflows/.github/workflows/<workflow>.yml@main`
 3. Add `secrets: inherit` to pass organization secrets
 4. Set required `permissions` in the caller workflow
 
 ## Automatic stable SDK releases
 
-`generated-sdk-publish.yml` classifies the tested NuGet packages after its build, tests, and trim check succeed on `main` when the caller sets `auto-stable-release: true`. This input defaults to `false` so the shared workflow can be deployed before callers opt in. Classification produces a downloadable `release-impact-report` artifact and a job summary. `publish-stable` defaults to `false`; set it to `true` for a caller only after reviewing its report. Other SDK pipelines can call `auto-stable-release.yml` after their own gates. The shared `.NET` workflow exposes the same two inputs for callers that have a NuGet package artifact and `contents: write` permission.
+`generated-sdk-publish.yml` classifies the tested NuGet packages after its build, tests, and trim check succeed on the configured release branch when the caller sets `auto-stable-release: true`. This input defaults to `false` so the shared workflow can be deployed before callers opt in. Classification produces a downloadable `release-impact-report` artifact and a job summary. `publish-stable` defaults to `false`; set it to `true` for a caller only after reviewing its report. Other SDK pipelines can call `auto-stable-release.yml` after their own gates. The shared `.NET` workflow exposes the same two inputs for callers that have a NuGet package artifact and `contents: write` permission.
 
 The release job compares every package in the repository with its latest stable version on NuGet using the pinned Microsoft `ApiCompat` tool. Binary breaks and parameter-name changes that break named arguments select **major**. Compatible public additions select **minor**. Changes to package source without an API change select **patch**. Changes limited to tests, docs, or CI skip the stable release. The highest impact wins for a repository's package family. Repositories without a stable tag or published stable package start at `0.1.0`; while major is zero, breaking changes increment the minor component by default.
 
@@ -156,11 +155,11 @@ Behavioral, wire-format, and provider-side changes are not completely visible to
 
 Each changed file in that directory applies only to the next release after its commit. The classifier fails when the declaration has no reason or an invalid bump. It never lowers the bump detected by ApiCompat.
 
-In publish mode, the stable steps rebuild with `MINVERVERSIONOVERRIDE` (plus explicit `Version` and `PackageVersion` for projects without MinVer), checks that the package IDs match the tested candidates, publishes to NuGet, waits for every version to appear on the public feed, and only then pushes the `vX.Y.Z` tag and creates the GitHub release. It skips a stale `main` run if a newer commit has arrived.
+In publish mode, the stable steps rebuild with `MINVERVERSIONOVERRIDE` (plus explicit `Version` and `PackageVersion` for projects without MinVer), checks that the package IDs match the tested candidates, publishes to NuGet, waits for every version to appear on the public feed, and only then pushes the `vX.Y.Z` tag and creates the GitHub release. It skips a stale release-branch run if a newer commit has arrived.
 
-Publish mode needs NuGet trusted publishing, which nuget.org matches against the **caller's** workflow file, so it cannot run inside a reusable workflow: `auto-stable-release.yml` is report-only and fails if `publish-stable` is `true`. To publish, run the composite `tryAGI/workflows/.github/actions/auto-stable-release@main` as a step of a job in the caller workflow, with `permissions: {contents: write, id-token: write}`, `if: github.ref == 'refs/heads/main'`, the `automatic-stable-release-<repo>` concurrency group and `nuget-user: havendv`. Calls using custom CI can set `candidate-source: build` and, if packaging is explicit, `package-command: pack`.
+Publish mode needs NuGet trusted publishing, which nuget.org matches against the **caller's** workflow file, so it cannot run inside a reusable workflow: `auto-stable-release.yml` is report-only and fails if `publish-stable` is `true`. To publish, run the composite `d-franklin/tryagi_workflows/.github/actions/auto-stable-release@main` as a step of a job in the caller workflow, with `permissions: {contents: write, id-token: write}`, `if: github.ref == 'refs/heads/<release-branch>'`, the `automatic-stable-release-<repo>` concurrency group and `nuget-user: havendv`. Calls using custom CI can set `candidate-source: build` and, if packaging is explicit, `package-command: pack`.
 
-The release job creates the GitHub release itself because a tag pushed with the workflow's `GITHUB_TOKEN` does not start another workflow run. The normal `main` job continues to publish `-dev` packages.
+The release job creates the GitHub release itself because a tag pushed with the workflow's `GITHUB_TOKEN` does not start another workflow run. The normal release-branch job continues to publish `-dev` packages.
 
 ## NuGet trusted publishing
 
@@ -176,12 +175,12 @@ There are no NuGet API keys. The reusable build workflows upload `nuget-packages
       contents: read
       id-token: write
     steps:
-      - uses: tryAGI/workflows/.github/actions/nuget-publish@main
+      - uses: d-franklin/tryagi_workflows/.github/actions/nuget-publish@main
         with:
           user: havendv   # nuget.org account that owns the policies, not the package-owner organization
 ```
 
-Every repository needs a policy on https://www.nuget.org/account/trustedpublishing for its owner, repository and workflow file (for example `tryAGI` / `Anthropic` / `dotnet.yml`), scoped to its package ids.
+Every repository needs a policy on https://www.nuget.org/account/trustedpublishing for its owner, repository and workflow file (for example `d-franklin` / `ComfyDotNet` / `dotnet.yml`), scoped to its package ids.
 
 ## New SDK Projects
 

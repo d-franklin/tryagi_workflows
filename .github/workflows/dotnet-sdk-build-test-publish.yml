@@ -39,10 +39,15 @@ on:
         type: boolean
         default: true
       auto-stable-release:
-        description: Classify and publish a stable SemVer release after a successful main build.
+        description: Classify and publish a stable SemVer release after a successful build.
         required: false
         type: boolean
         default: false
+      release-branch:
+        description: Branch whose tip is released automatically.
+        required: false
+        type: string
+        default: main
       publish-stable:
         description: Must stay false here; stable publishing needs the auto-stable-release action in the caller job.
         required: false
@@ -111,10 +116,11 @@ jobs:
 
   auto-stable-release:
     needs: [build]
-    if: inputs.publish && inputs.auto-stable-release && github.ref == 'refs/heads/main'
-    uses: tryAGI/workflows/.github/workflows/auto-stable-release.yml@main
+    if: inputs.publish && inputs.auto-stable-release && github.ref == format('refs/heads/{0}', inputs.release-branch)
+    uses: d-franklin/tryagi_workflows/.github/workflows/auto-stable-release.yml@main
     with:
       project-path: ${{ inputs.project-path }}
       dotnet-version: ${{ inputs.dotnet-version }}
       configuration: ${{ inputs.configuration }}
       publish-stable: ${{ inputs.publish-stable }}
+      release-branch: ${{ inputs.release-branch }}

@@ -19,10 +19,6 @@ on:
         required: false
         type: string
         default: "autosdk docs sync ."
-      theme-source:
-        required: false
-        type: string
-        default: "git+https://github.com/tryAGI/docs.git@main#subdirectory=theme"
       site-dir:
         required: false
         type: string
@@ -85,7 +81,7 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           pip install --upgrade pip
-          pip install mkdocs-material 'pygments<2.20' mkdocs-copy-to-llm "${{ inputs.theme-source }}"
+          pip install mkdocs-material 'pygments<2.20' mkdocs-copy-to-llm
 
       - name: Build with MkDocs
         run: |

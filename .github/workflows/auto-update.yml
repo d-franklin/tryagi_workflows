@@ -105,8 +105,8 @@ jobs:
             # Did the *spec* move, or only the code generated from it? The two are routinely
             # different: a newer autosdk.cli regenerates differently from a byte-identical document,
             # and calling that "Updated OpenAPI spec" is how generator drift reaches main unnoticed.
-            # tryAGI/Letta's #69 changed 172 generated files and not one spec line under that title;
-            # tryAGI/Julep's equivalent stopped the library compiling.
+            # A public SDK's #69 changed 172 generated files and not one spec line under that title;
+            # a sibling SDK's equivalent stopped the library compiling.
             # The filename may carry a prefix or an infix, not just `openapi.yaml`: real ones
             # include `stt-asyncapi.json`, `text-to-dialogue-asyncapi.json`, `openapi.realtime.yaml`
             # and `openapi.upstream.json`. Anchoring on the start of the name missed every prefixed
